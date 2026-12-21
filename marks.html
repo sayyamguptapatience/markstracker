@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Marks Tracker</title>
+<meta name="claude:search" content="A marks tracker for one student, made for phones. School exams are logged by date and sample papers by attempt number (date optional), each with notes on what went wrong. School and sample papers have separate line and bar graphs, and you choose which graph to view. Data is saved on the device and to the viewer's account. A second option is a percentage calculator for six subjects using best-of-5 or overall methods.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#15181f;--card:#1e222b;--text:#eceff4;--muted:#9aa3b2;--line:#2e3441;--accent:#7c93ff;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-mode="light"]{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--muted:#667085;--line:#e3e6ec;--accent:#3b5bdb;color-scheme:light}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:14px}
+h1{font-size:22px;margin:6px 0 12px}h2{font-size:16px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.grid{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.full{grid-column:1/-1}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:3px}
+input,select,button,textarea{font:inherit;font-size:16px;width:100%;min-height:44px;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+textarea{min-height:60px}
+button{background:var(--accent);color:#fff;border:0;cursor:pointer;font-weight:600}
+.seg{display:flex;gap:6px;margin-bottom:12px}.seg button{background:var(--card);color:var(--text);border:1px solid var(--line);padding:6px}.seg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.stats{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}.stat b{display:block;font-size:20px;overflow-wrap:anywhere}.stat span{color:var(--muted);font-size:12px}
+.charts{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.cv{position:relative;height:270px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:600}
+.nt{white-space:normal;min-width:200px;max-width:300px}
+.del{width:auto;min-height:36px;padding:3px 10px;background:transparent;color:#d6336c;border:1px solid var(--line)}
+.note{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px;color:var(--muted);margin-top:10px}
+.big{font-size:34px;font-weight:700}
+.empty{color:var(--muted);text-align:center;padding:20px}
+#sync{font-size:12px;color:var(--muted);margin:-4px 0 10px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}.stats{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<div style="display:flex;justify-content:space-between;align-items:center"><h1>📘 Marks Tracker</h1><button id="thm" style="width:auto;padding:6px 14px;background:var(--card);color:var(--text);border:1px solid var(--line)">☀️ Light</button></div>
+<div class="seg" id="mode"><button data-m="trk" class="on">Marks Tracker</button><button data-m="calc">Percentage Calculator</button></div>
+<div id="trk">
+<div id="sync">Saved on this device</div>
+
+<div class="card">
+<h2 id="formh">Add a paper</h2>
+<div class="grid">
+<div><label>Type</label><select id="type"><option value="school">School exam</option><option value="sample">Sample paper</option></select></div>
+<div><label>Subject</label><select id="subject"><option>Maths</option><option>Science</option><option>SST</option><option>AI</option><option>Second Language</option><option>English</option></select><datalist id="subs"></datalist></div>
+<div id="attw"><label>Attempt # (required)</label><input id="att" type="number" inputmode="numeric" min="1" step="1"></div>
+<div><label id="dl">Date (required)</label><input id="date" type="date"></div>
+<div><label>Paper name (optional)</label><input id="name" placeholder="e.g. Unit Test 2"></div>
+<div><label>Marks obtained</label><input id="got" type="number" inputmode="decimal" min="0" step="any"></div>
+<div><label>Total marks</label><input id="tot" type="number" inputmode="decimal" min="1" step="any" value="100"></div>
+<div class="full"><label>Notes: what went wrong?</label><textarea id="notes" placeholder="e.g. Lost marks in geometry, ran out of time"></textarea></div>
+<div class="full"><button id="add">Add paper</button><button id="cancel" style="display:none;margin-top:8px;background:var(--card);color:var(--text);border:1px solid var(--line)">Cancel edit</button></div>
+</div>
+<div id="msg" style="color:#d6336c;font-size:14px;margin-top:6px"></div>
+</div>
+
+<div class="seg" id="tabs"><button data-t="school" class="on">School exams</button><button data-t="sample">Sample papers</button></div>
+<div class="seg" id="gv"><button data-g="line" class="on">Line graph</button><button data-g="bar">Bar graph</button></div>
+
+<div class="card" style="padding:10px"><label>Subject filter</label><select id="sf"></select></div>
+<div class="stats" id="stats"></div>
+
+<div class="charts">
+<div class="card" id="lc"><h2 id="lt"></h2><div class="cv"><canvas id="line"></canvas></div></div>
+<div class="card" id="bc"><h2>Subject average (%)</h2><div class="cv"><canvas id="bar"></canvas></div></div>
+</div>
+
+<div class="card"><h2 id="tt"></h2><div class="tw" id="tbl"></div></div>
+</div>
+<div id="calc" style="display:none">
+<div class="card"><h2>Percentage Calculator</h2><label>Calculate by</label><select id="crit"><option value="best5">Best of 5</option><option value="overall">Overall</option></select><label style="margin-top:12px;display:flex;gap:10px;align-items:center;color:var(--text);font-size:16px"><input type="checkbox" id="cint" checked style="width:24px;min-height:24px"> Add internal marks</label>
+<div class="grid" style="margin-top:8px"><div><label>Total marks per subject (written)</label><input id="ctot" type="number" inputmode="decimal" min="1" step="any" value="80"></div><div id="cintw"><label>Internal marks added</label><input id="cival" type="number" inputmode="decimal" min="0" step="any" value="20"></div></div>
+<div class="note" id="cnote"></div></div>
+<div class="card"><h2 id="cth">Enter marks (each out of 80)</h2><div id="cin"></div><button id="cgo" style="margin-top:6px">Calculate</button><div id="cmsg" style="color:#d6336c;font-size:14px;margin-top:6px"></div></div>
+<div class="card" id="cres" style="display:none"></div>
+</div>
+</main>
+
+<script>
+var KEY="marks-tracker-v1",data=[],tab="school",gv="line",sf="all",editId=null,SB=["Maths","Science","SST","AI","Second Language","English"],lineC,barC,dbo=null,dbp="";
+var COLORS=["#3b5bdb","#e8590c","#2f9e44","#ae3ec9","#d6336c","#0c8599","#f08c00","#5c7cfa"];
+function $(i){return document.getElementById(i)}
+function norm(r){r.id=String(r.id);if(r.subject==="German")r.subject="Second Language";r.type=/school/i.test(r.type)?"school":"sample";return r}
+try{data=JSON.parse(localStorage.getItem(KEY)||"[]").map(norm)}catch(e){data=[]}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
+function status(t){$("sync").textContent=t}
+function cloudOk(){status("Saved to your account and this device ✓")}
+function cloudBad(){status("Saved on this device (account sync failed)")}
+function put(r){saveLocal();if(dbo)dbo.doc(dbp+r.id).set(r).then(cloudOk).catch(cloudBad)}
+function pct(r){return Math.round(r.got/r.tot*1000)/10}
+function mk(r){return r.got+" / "+r.tot+" marks ("+pct(r)+"%)"}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function mean(a){return a.reduce(function(x,y){return x+y},0)/a.length}
+function range(p){if(!p.length)return[0,100];var lo=Math.min.apply(null,p),hi=Math.max.apply(null,p),pad=Math.max(3,(hi-lo)*.15);lo=Math.max(0,Math.floor((lo-pad)/5)*5);hi=Math.min(100,Math.ceil((hi+pad)/5)*5);if(hi-lo<10){hi=Math.min(100,lo+10);lo=Math.max(0,hi-10)}return[lo,hi]}
+
+/* durable storage: account database when available */
+(async function(){
+  try{
+    var u=await claude.use("user"),d=await claude.use("db");
+    if(!u||!d)return;
+    var id=await u.id(),snap=await d.collection("data/users/"+id).get(),have={};
+    dbo=d;dbp="data/users/"+id+"/";
+    snap.docs.forEach(function(s){var x=s.data();if(x){norm(x);have[x.id]=x}});
+    data.forEach(function(r){if(!have[r.id]){have[r.id]=r;d.doc(dbp+r.id).set(r)}});
+    data=Object.keys(have).map(function(k){return have[k]});
+    saveLocal();render();suggest();cloudOk();
+  }catch(e){status("Saved on this device only")}
+})();
+
+function suggest(){
+  if($("type").value!=="sample")return;
+  var s=$("subject").value.trim();
+  $("att").value=1+data.filter(function(r){return r.type==="sample"&&r.subject===s}).reduce(function(m,r){return Math.max(m,r.att||0)},0);
+}
+function formMode(){
+  var sm=$("type").value==="sample";
+  $("attw").style.display=sm?"":"none";
+  $("dl").textContent=sm?"Date (optional)":"Date (required)";
+  if(sm)suggest();
+}
+$("type").onchange=formMode;$("subject").oninput=suggest;formMode();
+
+$("add").onclick=function(){
+  var ty=$("type").value,s=$("subject").value.trim(),g=parseFloat($("got").value),t=parseFloat($("tot").value),d=$("date").value,a=parseInt($("att").value,10),m=$("msg");
+  if(!s||isNaN(g)||isNaN(t)||t<=0){m.textContent="Please fill subject, marks and total.";return}
+  if(g>t){m.textContent="Marks obtained can't be more than total.";return}
+  if(ty==="school"&&!d){m.textContent="Date is required for school exams.";return}
+  if(ty==="sample"&&isNaN(a)){m.textContent="Attempt number is required for sample papers.";return}
+  m.textContent="";
+  var r={id:editId||String(Date.now()),type:ty,subject:s,name:$("name").value.trim(),date:d,got:g,tot:t,notes:$("notes").value.trim()};
+  if(ty==="sample")r.att=a;
+  data=data.filter(function(x){return x.id!==r.id});data.push(r);put(r);stopEdit();
+  $("got").value="";$("name").value="";$("notes").value="";
+  tab=ty;sync();render();suggest();
+};
+function sync(){[].forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===tab)})}
+$("tabs").onclick=function(e){if(!e.target.dataset.t)return;tab=e.target.dataset.t;sync();render()};
+$("gv").onclick=function(e){var g=e.target.dataset.g;if(!g)return;gv=g;
+  [].forEach.call($("gv").children,function(b){b.classList.toggle("on",b.dataset.g===g)});render()};
+function setNote(id,t){data.forEach(function(r){if(r.id===id){r.notes=t.trim();put(r)}})}
+function del(id){data=data.filter(function(r){return r.id!==id});saveLocal();if(dbo)dbo.doc(dbp+id).delete().then(cloudOk).catch(cloudBad);render()}
+
+function render(){
+  var sch=tab==="school",rows=data.filter(function(r){return r.type===tab&&(sf==="all"||r.subject===sf)});
+  rows.sort(function(a,b){return sch?((a.date||"")<(b.date||"")?-1:1):(a.subject<b.subject?-1:a.subject>b.subject?1:(a.att||0)-(b.att||0))});
+  var subs=[],vs=[];
+  data.forEach(function(r){if(subs.indexOf(r.subject)<0)subs.push(r.subject)});
+  rows.forEach(function(r){if(vs.indexOf(r.subject)<0)vs.push(r.subject)});
+  $("subs").innerHTML=subs.map(function(s){return'<option value="'+esc(s)+'">'}).join("");
+  var opts=SB.slice();subs.forEach(function(s){if(opts.indexOf(s)<0)opts.push(s)});if(sf!=="all"&&opts.indexOf(sf)<0)sf="all";
+  $("sf").innerHTML='<option value="all">All subjects</option>'+opts.map(function(s){return'<option>'+esc(s)+'</option>'}).join("");$("sf").value=sf;
+  var av={};vs.forEach(function(s){av[s]=mean(rows.filter(function(r){return r.subject===s}).map(pct))});
+  var best=vs.slice().sort(function(a,b){return av[b]-av[a]});
+  $("stats").innerHTML=
+    '<div class="stat"><b>'+rows.length+'</b><span>Papers</span></div>'+
+    '<div class="stat"><b>'+(rows.length?mean(rows.map(pct)).toFixed(1)+"%":"–")+'</b><span>Overall average</span></div>'+
+    '<div class="stat"><b>'+esc(best[0]||"–")+'</b><span>Strongest subject</span></div>'+
+    '<div class="stat"><b>'+esc(best.length>1?best[best.length-1]:"–")+'</b><span>Needs most work</span></div>';
+  $("lt").textContent=sch?"School exams: progress by date (%)":"Sample papers: progress by attempt (%)";
+  $("tt").textContent=sch?"School exams":"Sample papers";
+  $("lc").style.display=gv==="bar"?"none":"";$("bc").style.display=gv==="line"?"none":"";
+
+  var tx=css("--text"),mu=css("--muted"),ln=css("--line");Chart.defaults.color=mu;
+  if(lineC)lineC.destroy();if(barC)barC.destroy();
+  if(gv!=="bar"){
+    var cfg;
+    if(sch){
+      var dates=[];rows.forEach(function(r){if(dates.indexOf(r.date)<0)dates.push(r.date)});
+      cfg={labels:dates,datasets:vs.map(function(s,i){return{label:s,borderColor:COLORS[i%8],backgroundColor:COLORS[i%8],tension:.25,spanGaps:true,
+        meta:dates.map(function(d){return rows.filter(function(r){return r.subject===s&&r.date===d}).map(mk).join(", ")}),data:dates.map(function(d){var x=rows.filter(function(r){return r.subject===s&&r.date===d});return x.length?mean(x.map(pct)):null})}})};
+    }else{
+      cfg={datasets:vs.map(function(s,i){return{label:s,borderColor:COLORS[i%8],backgroundColor:COLORS[i%8],tension:.25,
+        meta:rows.filter(function(r){return r.subject===s}).map(mk),data:rows.filter(function(r){return r.subject===s}).map(function(r){return{x:r.att||0,y:pct(r)}})}})};
+    }
+    var rg=range(rows.map(pct));
+    lineC=new Chart($("line"),{type:"line",data:cfg,options:{maintainAspectRatio:false,
+      scales:{y:{min:rg[0],max:rg[1],grid:{color:ln}},x:sch?{grid:{color:ln}}:{type:"linear",title:{display:true,text:"Attempt #"},ticks:{stepSize:1,precision:0},grid:{color:ln}}},
+      interaction:{mode:"nearest",intersect:false},plugins:{legend:{labels:{color:tx}},tooltip:{callbacks:{label:function(c){return c.dataset.label+": "+(c.dataset.meta[c.dataIndex]||c.formattedValue+"%")}}}}}});
+  }
+  if(gv!=="line"){
+    var br=range(vs.map(function(s){return av[s]}));
+    barC=new Chart($("bar"),{type:"bar",data:{labels:vs,datasets:[{label:"Average %",data:vs.map(function(s){return Math.round(av[s]*10)/10}),backgroundColor:vs.map(function(s,i){return COLORS[i%8]})}]},
+      options:{maintainAspectRatio:false,scales:{y:{min:br[0],max:br[1],grid:{color:ln}},x:{grid:{display:false}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){var n=rows.filter(function(r){return r.subject===vs[c.dataIndex]}).length;return "Average "+c.formattedValue+"% ("+n+" papers)"}}}}}});
+  }
+
+  if(!rows.length){$("tbl").innerHTML='<div class="empty">No '+(sch?"school exams":"sample papers")+' yet. Add the first one above.</div>';return}
+  var head=sch?'<th>Date</th><th>Subject</th><th>Paper</th>':'<th>#</th><th>Subject</th><th>Paper</th><th>Date</th>';
+  $("tbl").innerHTML='<table><tr>'+head+'<th>Marks</th><th>%</th><th>Notes (tap to edit)</th><th></th></tr>'+
+    rows.map(function(r){
+      var lead=sch?'<td>'+esc(r.date)+'</td><td>'+esc(r.subject)+'</td><td>'+esc(r.name)+'</td>':'<td>'+(r.att||"–")+'</td><td>'+esc(r.subject)+'</td><td>'+esc(r.name)+'</td><td>'+(esc(r.date)||"–")+'</td>';
+      return'<tr>'+lead+'<td>'+r.got+' / '+r.tot+'</td><td>'+pct(r)+'%</td><td class="nt" contenteditable="true" onblur="setNote(\''+r.id+'\',this.innerText)">'+esc(r.notes)+'</td><td style="white-space:nowrap"><button class="del" onclick="edit(\''+r.id+'\')">Edit</button> <button class="del" onclick="del(\''+r.id+'\')">Delete</button></td></tr>'}).join("")+'</table>';
+}
+render();
+var SUBS=['Maths','Science','SST','AI','Second Language','English'],CK='marks-calc-v1',NOTES={best5:'Best of 5: enter marks for all 6 subjects, each out of 80. The calculator adds 20 internal marks to every subject, so each becomes out of 100. Only your 5 highest-scoring subjects are counted, and the percentage is worked out from their total out of 500. Your lowest subject is dropped.',overall:'Overall: enter marks for all 6 subjects, each out of 80. The calculator adds 20 internal marks to every subject, so each becomes out of 100. The percentage is the normal one: your total across all 6 subjects out of 600.'};
+function cnote(){var v=$('cint').checked,w=parseFloat($('ctot').value)||80,i=v?(parseFloat($('cival').value)||0):0,b=$('crit').value==='best5',o=w+i;
+$('cintw').style.display=v?'':'none';$('cth').textContent='Enter marks (each out of '+w+')';
+[].forEach.call(document.querySelectorAll('.cm'),function(x){x.placeholder='Marks /'+w;x.max=w});
+$('cnote').textContent=(b?'Best of 5: ':'Overall: ')+'enter marks for all 6 subjects, each out of '+w+'. '+(v?'The calculator adds '+i+' internal marks to every subject, so each becomes out of '+o+'. ':'No internal marks are added, so each subject stays out of '+w+'. ')+(b?'Only your 5 highest-scoring subjects are counted, and the percentage is worked out from their total out of '+5*o+'. Your lowest subject is dropped.':'The percentage is your total across all 6 subjects out of '+6*o+'.')}
+function cget(){var n=[].map.call(document.querySelectorAll('.cn'),function(x){return x.value}),m=[].map.call(document.querySelectorAll('.cm'),function(x){return x.value});return{n:n,m:m,c:$('crit').value,ci:$('cint').checked,tot:$('ctot').value,iv:$('cival').value}}
+function csave(){try{localStorage.setItem(CK,JSON.stringify(cget()))}catch(e){}cnote()}
+(function(){var sv={},h='';try{sv=JSON.parse(localStorage.getItem(CK)||'{}')}catch(e){}
+for(var i=0;i<6;i++)h+='<div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px;margin-bottom:8px"><select class="cn">'+SUBS.map(function(s){return'<option'+(s===(((sv.n||[])[i]==='German'?'Second Language':(sv.n||[])[i])||SUBS[i])?' selected':'')+'>'+s+'</option>'}).join('')+'</select><input class="cm" type="number" inputmode="decimal" min="0" max="80" step="any" placeholder="Marks /80" value="'+esc((sv.m||[])[i])+'"></div>';
+$('cin').innerHTML=h;$('crit').value=sv.c||'best5';$('cint').checked=sv.ci!==false;$('ctot').value=sv.tot||80;$('cival').value=(sv.iv===undefined||sv.iv==='')?20:sv.iv;cnote()})();
+$('cin').oninput=csave;['crit','cint','ctot','cival'].forEach(function(k){$(k).oninput=csave;$(k).onchange=csave});
+function edit(id){var r=data.filter(function(x){return x.id===id})[0];if(!r)return;editId=id;
+$('type').value=r.type;
+if(![].some.call($('subject').options,function(o){return o.value===r.subject})){var o=document.createElement('option');o.textContent=r.subject;$('subject').appendChild(o)}
+$('subject').value=r.subject;formMode();
+$('name').value=r.name||'';$('date').value=r.date||'';$('got').value=r.got;$('tot').value=r.tot;$('notes').value=r.notes||'';
+if(r.type==='sample')$('att').value=r.att||'';
+$('add').textContent='Save changes';$('cancel').style.display='';$('formh').textContent='Edit paper';$('msg').textContent='';window.scrollTo({top:0,behavior:'smooth'})}
+function stopEdit(){editId=null;$('add').textContent='Add paper';$('cancel').style.display='none';$('formh').textContent='Add a paper'}
+$('cancel').onclick=function(){stopEdit();$('got').value='';$('name').value='';$('notes').value='';$('date').value='';formMode()};
+$('sf').onchange=function(){sf=this.value;render()};
+function setMode(m){document.documentElement.setAttribute('data-mode',m);$('thm').textContent=m==='light'?'🌙 Dark':'☀️ Light';try{localStorage.setItem('marks-mode',m)}catch(e){}render()}
+$('thm').onclick=function(){setMode(document.documentElement.getAttribute('data-mode')==='light'?'dark':'light')};
+var mm='dark';try{mm=localStorage.getItem('marks-mode')||'dark'}catch(e){}
+setMode(mm);
+$('cgo').onclick=function(){
+var d=cget(),m=$('cmsg'),b5=d.c==='best5',t=[],i,sum=0,keep={},W=parseFloat(d.tot),IV=d.ci?(parseFloat(d.iv)||0):0,O=W+IV;
+if(!(W>0)){m.textContent='Total marks must be greater than 0.';return}
+for(i=0;i<6;i++){var v=d.m[i]===''?NaN:parseFloat(d.m[i]),nm=d.n[i].trim()||'Subject '+(i+1);
+if(isNaN(v)){m.textContent='Please enter marks for all 6 subjects.';return}
+if(v<0||v>W){m.textContent=nm+': marks must be between 0 and '+W+'.';return}
+t.push({n:nm,m:v,t:v+IV,i:i})}
+m.textContent='';
+var cnt=b5?5:6;t.slice().sort(function(a,b){return b.t-a.t||a.i-b.i}).slice(0,cnt).forEach(function(x){keep[x.i]=1;sum+=x.t});
+var den=cnt*O,h='<div style="color:var(--muted)">'+(b5?'Best of 5':'Overall')+'</div><div class="big">'+(sum/den*100).toFixed(2)+'%</div><div style="color:var(--muted);margin-bottom:10px">'+sum+' / '+den+'</div><div class="tw"><table><tr><th>Subject</th><th>Marks /'+W+'</th>'+(d.ci?'<th>Internal</th>':'')+'<th>Total /'+O+'</th>'+(b5?'<th>Counted</th>':'')+'</tr>'+t.map(function(x){return'<tr><td>'+esc(x.n)+'</td><td>'+x.m+'</td>'+(d.ci?'<td>'+IV+'</td>':'')+'<td>'+x.t+'</td>'+(b5?'<td>'+(keep[x.i]?'✓':'Dropped')+'</td>':'')+'</tr>'}).join('')+'</table></div>';
+$('cres').innerHTML=h;$('cres').style.display=''};
+$('mode').onclick=function(e){var k=e.target.dataset.m;if(!k)return;[].forEach.call($('mode').children,function(b){b.classList.toggle('on',b.dataset.m===k)});$('trk').style.display=k==='trk'?'':'none';$('calc').style.display=k==='calc'?'':'none';if(k==='trk')render()};
+</script>
+</body>
+</html>
